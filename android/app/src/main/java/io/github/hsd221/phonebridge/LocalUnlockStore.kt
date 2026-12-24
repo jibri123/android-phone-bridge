@@ -49,6 +49,8 @@ class LocalUnlockStore(context: Context) {
     private val preferences = context.getSharedPreferences("local_unlock", Context.MODE_PRIVATE)
     private val vault = IdentityVault("phone-bridge-local-unlock")
     val configured get() = preferences.contains("credential")
+    /** Time only; the kind and value stay inside the encrypted record. */
+    val savedAt get() = preferences.getLong("savedAt", 0L)
     val retryBlocked get() = preferences.getBoolean("attemptPending", false)
     fun read(): UnlockCredential? {
         val encrypted = preferences.getString("credential", null) ?: return null
@@ -61,7 +63,7 @@ class LocalUnlockStore(context: Context) {
     }
     fun save(credential: UnlockCredential) {
         val encrypted = vault.encrypt(JSONObject().put("kind", credential.kind.name).put("value", credential.value).toString())
-        check(preferences.edit().putString("credential", encrypted).putBoolean("attemptPending", false).commit()) { text(R.string.err_local_credential_save_failed) }
+        check(preferences.edit().putString("credential", encrypted).putLong("savedAt", System.currentTimeMillis()).putBoolean("attemptPending", false).commit()) { text(R.string.err_local_credential_save_failed) }
     }
     fun beginAttempt() {
         if (retryBlocked) throw ToolFailure("UNLOCK_RETRY_BLOCKED", text(R.string.err_unlock_retry_blocked_credentials))

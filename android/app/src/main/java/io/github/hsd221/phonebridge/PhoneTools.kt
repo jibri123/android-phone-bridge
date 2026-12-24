@@ -338,7 +338,7 @@ class PhoneTools(private val service: BridgeService, private val prefs: BridgePr
 
     private fun checkDisplayPoint(x: Int, y: Int) {
         val bounds = service.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
-        if (!bounds.contains(x, y)) throw ToolFailure("INVALID_ARGUMENT", text(R.string.err_coordinates_outside_window))
+        if (StatusBarStrip.contains(y, StatusBarStrip.height(service)) || !bounds.contains(x, y)) throw ToolFailure("INVALID_ARGUMENT", text(R.string.err_coordinates_outside_window))
     }
     private suspend fun location(ensure: () -> Unit): JSONObject {
         if (!granted(Manifest.permission.ACCESS_COARSE_LOCATION) && !granted(Manifest.permission.ACCESS_FINE_LOCATION)) throw ToolFailure("PERMISSION_REQUIRED", text(R.string.err_location_permission_required))

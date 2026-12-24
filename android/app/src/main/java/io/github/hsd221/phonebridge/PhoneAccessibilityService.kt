@@ -62,9 +62,15 @@ class PhoneAccessibilityService : AccessibilityService() {
         authorizePackage(target, operation, text(R.string.err_active_window))
         val visible = windows.filter { it.displayId == Display.DEFAULT_DISPLAY && Rect().also(it::getBoundsInScreen).let { bounds -> !bounds.isEmpty } }
         if (visible.isEmpty()) throw ToolFailure("UI_UNAVAILABLE", text(R.string.err_windows_unverifiable))
+        val barHeight = StatusBarStrip.height(this)
+        val displayHeight = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds.height()
+        val navigationMax = StatusBarStrip.navigationMaxHeight(this)
         for (window in visible) {
             val windowRoot = window.root ?: throw ToolFailure("WINDOW_UNAVAILABLE", text(R.string.err_window_unverifiable, target, window.type))
             val owner = windowRoot.packageName?.toString() ?: throw ToolFailure("WINDOW_UNAVAILABLE", text(R.string.err_window_owner_unknown))
+            val area = Rect().also(window::getBoundsInScreen)
+            if (StatusBarStrip.matches(owner, window.type, window.isActive, window.isFocused, area.top, area.bottom, barHeight)) continue
+            if (StatusBarStrip.matchesNavigation(owner, window.type, window.isActive, window.isFocused, area.top, area.bottom, displayHeight, navigationMax)) continue
             authorizePackage(owner, operation, text(R.string.err_additional_window_context, target, window.type, window.isActive, window.isFocused, windowRoot.isVisibleToUser))
         }
         return root
@@ -187,7 +193,8 @@ class PhoneAccessibilityService : AccessibilityService() {
             windowId = root.windowId
             val display = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
             val window = Rect().also(root::getBoundsInScreen)
-            if (plan.paths.any { path -> path.any { !display.contains(it.x, it.y) || !window.contains(it.x, it.y) } }) {
+            val barHeight = StatusBarStrip.height(this)
+            if (plan.paths.any { path -> path.any { StatusBarStrip.contains(it.y, barHeight) || !display.contains(it.x, it.y) || !window.contains(it.x, it.y) } }) {
                 throw ToolFailure("INVALID_ARGUMENT", text(R.string.err_coordinates_outside_window))
             }
             ensure()
@@ -225,7 +232,7 @@ class PhoneAccessibilityService : AccessibilityService() {
         return acceptedAction()
     }
     private fun checkPoint(root: AccessibilityNodeInfo, x: Int, y: Int) {
-        if (!Rect().also(root::getBoundsInScreen).contains(x, y)) throw ToolFailure("INVALID_ARGUMENT", text(R.string.err_coordinates_outside_window))
+        if (StatusBarStrip.contains(y, StatusBarStrip.height(this)) || !Rect().also(root::getBoundsInScreen).contains(x, y)) throw ToolFailure("INVALID_ARGUMENT", text(R.string.err_coordinates_outside_window))
     }
     private suspend fun gesture(path: Path, duration: Long, ensure: () -> Unit): JSONObject = suspendCancellableCoroutine { continuation ->
         ensure()

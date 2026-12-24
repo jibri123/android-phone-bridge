@@ -1,270 +1,139 @@
 <div align="center">
 
-<img src="docs/assets/logo.svg" width="84" alt="Android Phone Bridge Logo" />
+<img src="docs/assets/logo.svg" width="84" alt="Android Phone Bridge のロゴ" />
 
-# Android Phone Bridge
+# Android Phone Bridge 日本語版
 
-**Self-hosted MCP (Model Context Protocol) bridge that exposes Android 11+ screen context and UI actions to external AI agents — without root**
+**AIエージェントに、Androidスマホの画面を見せて操作させるためのアプリと中継サーバー。root不要。**
 
-**English** | [简体中文](README.zh-CN.md)
-
-[![Release](https://img.shields.io/github/v/release/hsd221/android-phone-bridge?style=flat-square&label=Release)](https://github.com/hsd221/android-phone-bridge/releases)
-[![CI](https://img.shields.io/github/actions/workflow/status/hsd221/android-phone-bridge/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/hsd221/android-phone-bridge/actions)
-[![Android](https://img.shields.io/badge/Android-11%2B%20(API%2030%2B)-3DDC84?style=flat-square&logo=android&logoColor=white)](https://github.com/hsd221/android-phone-bridge/releases)
-[![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
-[![License](https://img.shields.io/github/license/hsd221/android-phone-bridge?style=flat-square)](LICENSE)
-[![Glama](https://glama.ai/mcp/servers/hsd221/android-phone-bridge/badges/score.svg)](https://glama.ai/mcp/servers/hsd221/android-phone-bridge)
-[![Emerging in Awesome AI Agents](https://img.shields.io/badge/Emerging_in-Awesome_AI_Agents-0969da)](https://github.com/NipunaRanasinghe/awesome-ai-agents/blob/main/EMERGING.md)
-
-[Demo](#demo) · [Why Android Phone Bridge](#why-android-phone-bridge) · [Pairing & UI](#pairing--ui) · [Architecture](#architecture) · [MCP Tools](#mcp-tools) · [Quick Start](#quick-start) · [Documentation](#documentation)
+**日本語** | [English](README.en.md) | [简体中文](README.zh-CN.md)
 
 </div>
 
----
+> [!NOTE]
+> [hsd221/android-phone-bridge](https://github.com/hsd221/android-phone-bridge) v0.4.1 をもとにした非公式のフォークです。
+> 日本語化と画面の作り直しが中心で、中継サーバーは元のままです。元の説明は [README.en.md](README.en.md) にあります。
 
-## Demo
+## できること
 
-> [!TIP]
-> The phone connects **outbound** to the Bridge over WebSocket—no inbound ports or NAT tunneling on the device. All tools and apps start **denied by default**, with per-app grants and instant notification pauses.
+- 許可したアプリの画面を読む、撮影する
+- アプリを開く、タップ、スワイプ、文字入力、戻る
+- 画面のロックと解除（PINはスマホの中だけに暗号化して保存）
+- 通知、クリップボード、写真、位置情報、ファイルの利用（必要なものだけオン）
 
-<div align="center">
-  <img src="docs/assets/demo-workflow.gif" alt="AI Agent controlling an Android phone via MCP" width="780" />
-  <p><sub>▲ Live capture: AI Agent calls MCP tools over Streamable HTTP to open the demo app, read the UI tree, type text, tap confirm, scroll, and capture a screenshot</sub></p>
-</div>
+最初はすべて拒否の状態です。使わせるアプリと機能を、スマホ側で1つずつ許可します。
 
----
-
-## Why Android Phone Bridge
-
-With a desktop agent like Claude Code or Cursor, getting context from your phone usually means taking a screenshot, sending it over chat to your computer, and feeding the file back to the model. On the go, built-in phone assistants stay locked to vendor clouds and preset skills instead of your own workflows or local models.
-
-With Android Phone Bridge running, you can simply tell your desktop agent to check your phone—it reads the UI tree, navigates, or grabs screenshots on its own. Your phone connects outbound over cellular or Wi-Fi to your self-hosted Bridge, so your reasoning can even stay on a local private LLM.
-
-| | ADB-based MCP | Vision-only Agents | Built-in Phone AI | Android Phone Bridge |
-| :--- | :--- | :--- | :--- | :--- |
-| **Connectivity** | USB cable, same LAN, or extra tunneling | Often tied to local ADB or host relay | Vendor cloud only | **Outbound WSS over 4G/5G or Wi-Fi**—no open phone ports |
-| **Token Cost & Speed** | Ad-hoc scripts or raw dumps | Full screenshot per step | Closed pipeline | **Accessibility tree + `compact` + 8-step `phone_batch`**; screenshots only on demand |
-| **Privacy & Models** | Depends on wrapper scripts | Screenshots sent to cloud VLMs | Tied to vendor cloud and models | **Self-hosted & local-LLM friendly**; Bridge persists no screens or input |
-| **Access Control** | Full device debug privileges once enabled | Minimal per-app isolation | Fixed by vendor | **Default-deny, Allowlist/Blocklist read-operate split, `FLAG_SECURE`, instant shade pause** |
-
----
-
-## Pairing & UI
-
-<table>
-  <tr>
-    <td width="52%" align="center">
-      <img src="docs/assets/pair-terminal-qr.png" alt="Terminal pairing QR code output" width="100%" />
-    </td>
-    <td width="48%" valign="middle">
-      <h3>Pair in a minute via terminal QR</h3>
-      <ol>
-        <li><b>Generate a code</b>: Run <code>pair</code> on your host or server to print a single-use 64-bit pairing code (valid for 5 minutes) and an ANSI QR code.</li>
-        <li><b>Scan from the phone</b>: Open <b>Connection → Scan to pair</b> in the app, verify the Bridge URL, and confirm pairing (manual entry is also supported).</li>
-        <li><b>Hardware-backed credentials</b>: The phone stores its long-lived token encrypted in Android Keystore (AES-GCM), while the Bridge stores only its SHA-256 hash.</li>
-      </ol>
-    </td>
-  </tr>
-</table>
-
-<p align="center"><b>Native Kotlin UI (automatically follows system light / dark theme; supports English &amp; Simplified Chinese)</b></p>
+## 画面
 
 <table align="center">
   <tr>
-    <td align="center">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/ui-connection-en-dark.png" />
-        <source media="(prefers-color-scheme: light)" srcset="docs/assets/ui-connection-en-light.png" />
-        <img src="docs/assets/ui-connection-en-light.png" width="175" alt="Connection screen" />
-      </picture>
-      <br /><sub><b>Connection</b><br/>QR pairing &amp; status</sub>
-    </td>
-    <td align="center">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/ui-access-en-dark.png" />
-        <source media="(prefers-color-scheme: light)" srcset="docs/assets/ui-access-en-light.png" />
-        <img src="docs/assets/ui-access-en-light.png" width="175" alt="Access control screen" />
-      </picture>
-      <br /><sub><b>Access</b><br/>Two-tier pause &amp; tools</sub>
-    </td>
-    <td align="center">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/ui-apps-en-dark.png" />
-        <source media="(prefers-color-scheme: light)" srcset="docs/assets/ui-apps-en-light.png" />
-        <img src="docs/assets/ui-apps-en-light.png" width="175" alt="App permissions screen" />
-      </picture>
-      <br /><sub><b>App permissions</b><br/>Allowlist / Blocklist / YOLO</sub>
-    </td>
-    <td align="center">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/ui-settings-en-dark.png" />
-        <source media="(prefers-color-scheme: light)" srcset="docs/assets/ui-settings-en-light.png" />
-        <img src="docs/assets/ui-settings-en-light.png" width="175" alt="Settings screen" />
-      </picture>
-      <br /><sub><b>Settings</b><br/>System grants &amp; Live Updates</sub>
-    </td>
+    <td align="center"><img src="docs/assets/ui-ja-apps.png" width="180" alt="使わせるアプリの一覧" /><br /><sub><b>使わせるアプリ</b><br />許可中のものが上に並ぶ</sub></td>
+    <td align="center"><img src="docs/assets/ui-ja-tools.png" width="180" alt="機能のスイッチ" /><br /><sub><b>できること</b><br />オン・オフを文字でも表示</sub></td>
+    <td align="center"><img src="docs/assets/ui-ja-pin-typing.png" width="180" alt="PINの入力中" /><br /><sub><b>PINの入力中</b><br />桁数と未保存を表示</sub></td>
+    <td align="center"><img src="docs/assets/ui-ja-pin-saved.png" width="180" alt="PINの保存後" /><br /><sub><b>PINの保存後</b><br />登録済みかひと目でわかる</sub></td>
   </tr>
 </table>
 
----
+## 元の版との違い
 
-## Architecture
+**表示と操作**
+
+- 日本語表示を追加
+- ホーム、許可、設定の3画面を作り直し、いまの状態と「すべて止める」をホームに配置
+- スイッチのオン・オフを、色だけでなく形と文字でも表示
+- PINの入力中・保存済みの状態を表示
+- 全アプリや全機能の一括許可と、PINの削除に確認画面を追加
+- QR読み取り画面で、カメラの映像が横倒しになる問題を修正
+
+**許可の判定（安全性に関わる変更）**
+
+- 元の版は、許可していないアプリの窓が1つでも見えていると操作を拒否します。この版では、システムの細いステータスバーと、画面下端の細いナビゲーションバーだけを例外にしました。
+- ステータスバー上へのタップやスワイプは拒否します。開いた通知一覧とクイック設定は例外に含めていません。
+- 「ロック解除を許可」のスイッチ1つで、遠隔解除の許可と `phone_unlock` 機能を同時に切り替えます。元の版では別々の設定です。
+
+## 仕組み
 
 ```mermaid
 flowchart LR
-    Agent["AI Agent / Harness"] -- "MCP (Streamable HTTP / stdio)" --> Bridge["Bridge Service (Node.js 22+)"]
-    Phone["Android App (Kotlin / API 30+)"] -- "Outbound WSS Connection" --> Bridge
-    Phone --> Gate["Permission Gate & Security Guards"]
-    Gate --> A11y["Accessibility Service / System APIs"]
-    Gate -. "Optional non-root" .-> Shizuku["Shizuku (shell UID 2000)"]
+    Agent["AIエージェント"] -- "MCP" --> Bridge["中継サーバー (Node.js 22+)"]
+    Phone["スマホのアプリ"] -- "スマホ側から接続" --> Bridge
 ```
 
-- **Phone as eyes & hands only**: Planning and reasoning stay in the host Agent Harness; the mobile app stays lightweight and supports human-in-the-loop co-use.
-- **Non-root baseline with optional Shizuku**: Core perception and input rely on Android Accessibility and standard permissions. Authorizing non-root **Shizuku (shell UID 2000)** enhances app launching, local unlock, coordinate/key input, and unlocked background clipboard reads—with **no generic shell tool exposed**.
-- **Sensitive-window & anti-replay guards**: Blocks remote access to Phone Bridge's own UI, lock screens, password keyboards, and unauthorized windows; keeps screens, screenshots, location, and typed text off Bridge logs/disk; and does not replay side-effect operations after disconnects.
+スマホから中継サーバーへ接続するので、スマホ側のポートを開ける必要はありません。
 
----
+## 使い方
 
-## MCP Tools
+必要なもの: Android 11以上のスマホ、中継サーバーを動かすPCかサーバー、アプリをビルドするためのJDK 17とAndroid SDK 36。
 
-Exposes **23 MCP tools** covering device perception, UI interaction, file transfers, local lock/unlock, and multi-step batching:
+### 1. 中継サーバーを動かす
 
-- **Status & Sensing (10)**: `phone_status` · `phone_device_info` · `phone_apps` · `phone_ui` · `phone_screenshot` · `phone_notifications` · `phone_clipboard` · `phone_media` · `phone_media_read` · `phone_location`
-- **Actions & Control (10)**: `phone_open_app` · `phone_tap` · `phone_swipe` · `phone_gesture` · `phone_input` · `phone_back` · `phone_key` · `phone_set_clipboard` · `phone_lock` · `phone_unlock`
-- **Files (2)** include `phone_file_list` and `phone_file_transfer`
-- **Batching (1)**: `phone_batch` (1–8 sequential steps or parallel distinct reads per request)
-
-<details>
-<summary>Expand all 23 tools and key capabilities</summary>
-
-| Category | Tool | Capabilities |
-| :--- | :--- | :--- |
-| **Status & Sensing** | `phone_status` | Connection state, pause flags, screen/unlock state, tool grants, and Bridge version (Bridge info works even offline) |
-| | `phone_device_info` | Model, Android version, security patch, battery, display dimensions/density, locale, and time zone |
-| | `phone_apps` | Search launchable apps by label or package substring with pagination and compact output |
-| | `phone_ui` | Read visible controls, filter with `query` or `actionableOnly`, wait with `waitMs`, or use `textOnly: true` to read labels without node metadata |
-| | `phone_screenshot` | Capture a PNG or optional JPEG thumbnail with `scaleX` / `scaleY` ratios for physical coordinate mapping |
-| | `phone_notifications` | Read active notification titles and snippets from authorized apps |
-| | `phone_clipboard` | Read clipboard text while unlocked (background reads supported via authorized non-root Shizuku) |
-| | `phone_media` | List shared image/video metadata |
-| | `phone_media_read` | Read a `phone_media` URI with a custom byte budget and optional thumbnails for oversized images |
-| | `phone_location` | Read current coordinates and accuracy (requires "Allow all the time" background location) |
-| **Actions & Control** | `phone_open_app` | Launch an authorized app by package name |
-| | `phone_tap` | Tap or long-press (50–2000 ms) by `nodeId`, unique exact `target`, or physical `x,y` |
-| | `phone_swipe` | Two-point swipe in physical screen coordinates |
-| | `phone_gesture` | Separately authorized continuous drag (`holdMs`), multi-point path, and two-finger pinch/zoom (`secondPath`) |
-| | `phone_input` | Set text on focused, `nodeId`, or `target` editable control (without auto-submit) |
-| | `phone_back` | Trigger Android Back navigation |
-| | `phone_key` | Separately authorized `HOME`, `BACK`, `ENTER`, or `TAB` key press |
-| | `phone_set_clipboard` | Replace device clipboard text |
-| | `phone_lock` | Separately authorized screen lock via Accessibility |
-| | `phone_unlock` | Separately authorized zero-argument (`{}`) wake and unlock using credentials stored only on the phone |
-| **Files** | `phone_file_list` | Page through a shared folder on either `side` |
-| | `phone_file_transfer` | Copy in either direction with `direction`, `phonePath`, and `bridgePath`. Existing files are kept. |
-| **Batching** | `phone_batch` | 1–8 steps in `sequence` (stop-on-error, optional `delayMs`) or `parallel` reads. Excludes nesting, file tools, and lock/unlock |
-
-- **Compact MCP results by default** for `phone_status`, `phone_apps`, `phone_notifications`, `phone_media`, and `phone_ui`, including batch steps. Pass `{"compact":false}` for full fields. Apps default to 50 per page. Use `nextOffset` to continue.
-- **Target waiting**: `phone_tap` and `phone_input` accept `target` + `waitMs` to wait for a unique control to appear before acting.
-- **Call status notifications**: Expandable notification shows target app/region and last 3 calls; optional Android 16+ Live Updates status chip.
-
-</details>
-
-### Files and images
-
-In **Access → File transfers**, choose a dedicated folder and enable the file tools you need. Set `transferDir` to a separate directory in your Bridge config and restart the service. Each path is relative to its own shared folder. The destination directory must already exist. See [configuration](docs/DEPLOYMENT-EN.md#file-transfers-and-image-size) and [examples](docs/PROTOCOL-EN.md#file-and-image-transfers).
-
-Set `maxBytes` per call. Add `"onOversize": "thumbnail"` to have the phone send a JPEG preview if an image exceeds your budget. Smaller images retain their original bytes.
-
----
-
-## Quick Start
-
-### 1. Start the Bridge and generate a pairing code
-
-**Docker Compose (always-on HTTPS deployment)**:
+Node.js 22以上で、このリポジトリのフォルダーから実行します。`<PCのアドレス>` は、スマホから届くアドレスに置き換えてください。
 
 ```sh
-cp .env.example .env    # Set BRIDGE_PUBLIC_URL to an HTTPS origin reachable from your phone
-docker compose up -d --build
-docker compose exec bridge node /app/dist/cli.js pair
+npm ci
+npm run build
+node dist/cli.js init --config bridge.config.json --public-url http://<PCのアドレス>:8787 --host 0.0.0.0 --allow-insecure-lan
+node dist/cli.js serve --config bridge.config.json
 ```
 
-**Standalone executable (quick local Wi-Fi setup without Node.js or Docker)**:
+> [!WARNING]
+> この例は暗号化しないHTTPです。自宅のLANやVPNなど、信頼できるネットワークの中だけで使ってください。インターネットに公開する場合はHTTPSにします。
 
-Download the Linux or Windows binary from [GitHub Releases](https://github.com/hsd221/android-phone-bridge/releases) and verify it against the SHA-256 digest shown on the release page. On Linux, run `chmod +x` on the downloaded file first:
+HTTPSやDockerでの動かし方は[導入ガイド（英語）](docs/DEPLOYMENT-EN.md)にあります。
+
+### 2. アプリを入れる
+
+この日本語版の完成済みAPKは配布していません。自分でビルドします。
 
 ```sh
-./phone-bridge init --config bridge.config.json --public-url http://<LAN_IP>:8787 --host 0.0.0.0 --allow-insecure-lan
-./phone-bridge serve --config bridge.config.json
-# In a second terminal
-./phone-bridge pair --config bridge.config.json
+cd android
+./gradlew :app:assembleDebug
+adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
-<details>
-<summary>Other options: prebuilt GHCR image / Node.js 22+ source</summary>
+> [!IMPORTANT]
+> 公式版とは署名が違うため、公式版への上書きはできません。先に公式版を削除してください（設定とペアリングも消えます）。アプリ内の「更新を確認」で見つかる公式版も、この版には上書きできません。
 
-- **Prebuilt GHCR multi-arch image**: Set `PHONE_BRIDGE_IMAGE=ghcr.io/hsd221/android-phone-bridge:latest` in `.env`, then run `docker compose pull && docker compose up -d --no-build`.
-- **Node.js 22+ source** (`npm ci && npm run build`):
-  ```sh
-  node dist/cli.js init --config bridge.config.json --public-url https://phone-bridge.example.com
-  node dist/cli.js serve --config bridge.config.json
-  # Generate QR code and one-time pairing code in a second terminal
-  node dist/cli.js pair --config bridge.config.json
-  ```
-- See the [Deployment Guide](docs/DEPLOYMENT-EN.md) for Caddy / native TLS reverse proxy setup, systemd, offline container archives, and LAN Docker configuration.
+### 3. スマホとつなぐ
 
-</details>
+1. サーバー側の別の画面で、コードを表示します。コードは1回だけ使え、5分で切れます。
 
-### 2. Install the APK and pair your phone
+   ```sh
+   node dist/cli.js pair --config bridge.config.json
+   ```
 
-1. Download `phone-bridge-<version>.apk` from [GitHub Releases](https://github.com/hsd221/android-phone-bridge/releases), verify the SHA-256 digest shown on the release page, and install on Android 11+.
-2. Open the **Connection** tab and tap **Scan to pair**, or enter the Bridge URL and one-time code manually. If connecting over plain local Wi-Fi HTTP, turn on **Allow local HTTP connection** first.
-3. Open **Settings** and **Access** to enable Accessibility, background exemptions, desired tool toggles, and target app permissions. Start with a single app like Calculator when testing.
+2. アプリの「ホーム」で、アドレスとコードを入力します。HTTPでつなぐときは、HTTP接続を許可するスイッチもオンにします。
+3. 「ホーム」の「いまの状態」で、「要設定」になっている項目を設定します。
+4. 「許可」で、使わせるアプリとできることを選びます。
 
-> [!NOTE]
-> On Android 13+ or vendor ROMs, sideloaded APKs often have Accessibility greyed out as *Restricted settings*. Open system **App info → ⋮ → Allow restricted settings** first, then return to enable Accessibility and disable battery restrictions.
+ユーザー補助が灰色で選べないときは、システムの「アプリ情報」→ 右上のメニュー →「制限付き設定を許可」を先に押してください。
 
-### 3. Connect your MCP client
+### 4. AIエージェントとつなぐ
 
-Read `harnessToken` from `bridge.config.json`. With Docker Compose, print it via `docker compose exec bridge cat /data/bridge.config.json`.
+`bridge.config.json` の `harnessToken` を使って、MCPクライアントに登録します。このキーを持つ相手は、許可した範囲でスマホを操作できます。公開しないでください。
 
 ```json
 {
   "mcpServers": {
     "phone": {
-      "url": "https://phone-bridge.example.com/mcp",
-      "headers": {
-        "Authorization": "Bearer <harnessToken>"
-      }
+      "url": "http://<PCのアドレス>:8787/mcp",
+      "headers": { "Authorization": "Bearer <harnessToken>" }
     }
   }
 }
 ```
 
-> Streamable HTTP works directly in clients such as Cursor, Claude Code, and VS Code; replace the URL with `http://<LAN_IP>:8787/mcp` for local Wi-Fi testing. Local `stdio`-only clients such as Claude Desktop can use `phone-bridge mcp --config ...`, `node /path/to/dist/cli.js mcp --config ...`, or `docker compose exec -T bridge node /app/dist/cli.js mcp`. See the [Deployment Guide](docs/DEPLOYMENT-EN.md).
+全23個のツールは [README.en.md](README.en.md#mcp-tools)、詳しい仕様は[プロトコル（英語）](docs/PROTOCOL-EN.md)にあります。
 
----
+## わかっている問題
 
-## Documentation
+- ペアリング用のQRコードを読み取れないことがあります。そのときは手で入力してください。
+- 実機で確認したのは、SHARP A003SH（Android 12）の暗い配色だけです。
+- `androidTest` の画面操作テストは、新しい画面に合わせて直していません。
+- 中国語表示では、作り直した画面の一部が英語になります。
 
-> [!IMPORTANT]
-> CI verifies the Bridge on Ubuntu and Windows, Docker smoke checks, and AOSP emulators (API 35 / 36 / 36.1). Background behavior and lock-screen layouts on vendor-customized ROMs should be validated on physical hardware following [TESTING-EN.md](docs/TESTING-EN.md).
+## ライセンス
 
-| Document (English) | Chinese Default | Scope |
-| :--- | :--- | :--- |
-| [Deployment & Usage (DEPLOYMENT-EN.md)](docs/DEPLOYMENT-EN.md) | [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Docker, binaries, source builds, QR pairing, Caddy/systemd, credential revocation |
-| [Protocol Specification (PROTOCOL-EN.md)](docs/PROTOCOL-EN.md) | [PROTOCOL.md](docs/PROTOCOL.md) | WebSocket handshake, 23 tool contracts, coordinate scaling, batching, error codes |
-| [Implementation & Architecture (IMPLEMENTATION-EN.md)](docs/IMPLEMENTATION-EN.md) | [IMPLEMENTATION.md](docs/IMPLEMENTATION.md) | Module boundaries, outbound relay, credential isolation, multi-window checks, Shizuku & local unlock |
-| [Android UI & Components (ANDROID-UI-EN.md)](docs/ANDROID-UI-EN.md) | [ANDROID-UI.md](docs/ANDROID-UI.md) | Tab layout, Allowlist/Blocklist/YOLO modes, call notifications, localization & app updates |
-| [Testing & Verification (TESTING-EN.md)](docs/TESTING-EN.md) | [TESTING.md](docs/TESTING.md) | Automated checks, AOSP emulator E2E suites, CI matrix & 10-step real-device checklist |
-| [Changelog (CHANGELOG.md)](CHANGELOG.md) | [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md) | Release history and user-visible changes |
-| [Contributing (CONTRIBUTING.md)](CONTRIBUTING.md) | [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md) | Development setup, local checks, design boundaries & PR checklist |
-| [Security Policy (SECURITY.md)](SECURITY.md) | [SECURITY.zh-CN.md](SECURITY.zh-CN.md) | Security invariants and private vulnerability reporting |
+[Apache License 2.0](LICENSE)。元の作者は [hsd221](https://github.com/hsd221) さんです。
 
----
-
-<div align="center">
-
-Licensed under [Apache License 2.0](LICENSE) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · Star the repository if you find it useful
-
-</div>
+この版についての問題は、元の作者に問い合わせないでください。

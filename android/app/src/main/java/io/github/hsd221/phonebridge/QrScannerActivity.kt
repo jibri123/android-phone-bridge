@@ -49,7 +49,6 @@ class QrScannerActivity : Activity(), TextureView.SurfaceTextureListener {
     private var workerHandler: Handler? = null
     private var previewSize = Size(640, 480)
     private var sensorOrientation = 90
-    private var frontFacing = false
     private var autofocus = CaptureRequest.CONTROL_AF_MODE_OFF
     private val found = AtomicBoolean(false)
 
@@ -103,7 +102,6 @@ class QrScannerActivity : Activity(), TextureView.SurfaceTextureListener {
             } ?: manager.cameraIdList.firstOrNull() ?: throw IllegalStateException()
             val info = manager.getCameraCharacteristics(id)
             sensorOrientation = info.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
-            frontFacing = info.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
             val focusModes = info.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: intArrayOf()
             autofocus = if (CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE in focusModes) CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
                 else CaptureRequest.CONTROL_AF_MODE_OFF
@@ -204,18 +202,22 @@ class QrScannerActivity : Activity(), TextureView.SurfaceTextureListener {
 
     private fun configureTransform(width: Int, height: Int) {
         if (width == 0 || height == 0) return
+        // The camera already tags preview buffers with the sensor orientation, so TextureView shows them
+        // upright for the device's natural orientation. Only the display rotation is left to undo.
         val rotation = (display?.rotation ?: Surface.ROTATION_0) * 90
-        val degrees = if (frontFacing) (sensorOrientation + rotation) % 360 else (sensorOrientation - rotation + 360) % 360
-        val rotated = degrees % 180 != 0
-        val orientedWidth = if (rotated) previewSize.height else previewSize.width
-        val orientedHeight = if (rotated) previewSize.width else previewSize.height
-        val scale = maxOf(width.toFloat() / orientedWidth, height.toFloat() / orientedHeight)
+        val sideways = sensorOrientation % 180 != 0
+        val uprightWidth = if (sideways) previewSize.height else previewSize.width
+        val uprightHeight = if (sideways) previewSize.width else previewSize.height
+        val turned = rotation % 180 != 0
+        val shownWidth = if (turned) uprightHeight else uprightWidth
+        val shownHeight = if (turned) uprightWidth else uprightHeight
+        val scale = maxOf(width.toFloat() / shownWidth, height.toFloat() / shownHeight)
         val matrix = Matrix().apply {
-            // Undo TextureView's default stretch, rotate sensor pixels, then center-crop.
-            setScale(previewSize.width.toFloat() / width, previewSize.height.toFloat() / height)
-            postTranslate(-previewSize.width / 2f, -previewSize.height / 2f)
-            postRotate(degrees.toFloat())
-            postScale(if (frontFacing) -scale else scale, scale)
+            // Undo TextureView's default stretch, undo the display rotation, then center-crop.
+            setScale(uprightWidth.toFloat() / width, uprightHeight.toFloat() / height)
+            postTranslate(-uprightWidth / 2f, -uprightHeight / 2f)
+            postRotate(-rotation.toFloat())
+            postScale(scale, scale)
             postTranslate(width / 2f, height / 2f)
         }
         preview.setTransform(matrix)

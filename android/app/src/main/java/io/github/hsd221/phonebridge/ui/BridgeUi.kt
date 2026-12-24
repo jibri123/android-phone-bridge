@@ -10,7 +10,9 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -41,6 +43,7 @@ class BridgeUi(val context: Context) {
     val accentSurface = context.getColor(R.color.bridge_accent_surface)
     val onAccent = context.getColor(R.color.bridge_on_accent)
     val success = context.getColor(R.color.bridge_success)
+    val switchOn = context.getColor(R.color.bridge_switch_on)
     val warning = context.getColor(R.color.bridge_warning)
     val danger = context.getColor(R.color.bridge_danger)
     val stroke = context.getColor(R.color.bridge_stroke)
@@ -208,9 +211,26 @@ class ToggleRow internal constructor(ui: BridgeUi, title: String, detail: String
         id = viewId; text = ""; contentDescription = "$title。$detail"
         // Domain state is rebound by the caller; framework restoration must not write stale grants.
         isSaveEnabled = false
-        thumbTintList = ColorStateList.valueOf(ui.surface)
-        trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(ui.accent, ui.secondary))
-        minimumHeight = ui.dp(48); minimumWidth = ui.dp(52)
+        // On and off differ in fill, outline and thumb position, not only in hue.
+        val checkedState = intArrayOf(android.R.attr.state_checked)
+        fun thumb(color: Int) = InsetDrawable(GradientDrawable().apply {
+            shape = GradientDrawable.OVAL; setColor(color); setSize(ui.dp(22), ui.dp(22))
+        }, ui.dp(4))
+        fun track(fill: Int, border: Int) = GradientDrawable().apply {
+            cornerRadius = ui.dp(15).toFloat(); setColor(fill); setStroke(ui.dp(2), border); setSize(ui.dp(56), ui.dp(30))
+        }
+        thumbTintList = null; trackTintList = null
+        thumbDrawable = StateListDrawable().apply { addState(checkedState, thumb(Color.WHITE)); addState(intArrayOf(), thumb(ui.secondary)) }
+        trackDrawable = StateListDrawable().apply { addState(checkedState, track(ui.switchOn, ui.switchOn)); addState(intArrayOf(), track(Color.TRANSPARENT, ui.secondary)) }
+        thumbTextPadding = 0; switchMinWidth = ui.dp(56); background = null
+        minimumHeight = ui.dp(48); minimumWidth = ui.dp(56)
+    }
+    private val state = ui.text("", 14f, true).apply {
+        gravity = Gravity.END; minWidth = ui.dp(36); importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private fun showState(checked: Boolean, ui: BridgeUi) {
+        state.setText(if (checked) R.string.enabled else R.string.disabled)
+        state.setTextColor(if (checked) ui.success else ui.secondary)
     }
     private var binding = false
     init {
@@ -221,12 +241,14 @@ class ToggleRow internal constructor(ui: BridgeUi, title: String, detail: String
             addView(ui.text(title, 16f, true)); addView(ui.text(detail, 13f, tint = ui.secondary), ui.gap(top = 5))
         }
         addView(labels, LayoutParams(0, -2, 1f).apply { marginEnd = ui.dp(16) })
+        addView(state, LayoutParams(-2, -2).apply { marginEnd = ui.dp(8) })
         addView(toggle, LayoutParams(-2, -2))
+        showState(false, ui)
         setOnClickListener { if (toggle.isEnabled) toggle.performClick() }
         isFocusable = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        toggle.setOnCheckedChangeListener { _, checked -> if (!binding) onChange(checked) }
+        toggle.setOnCheckedChangeListener { _, checked -> showState(checked, ui); if (!binding) onChange(checked) }
     }
-    fun bind(checked: Boolean) { binding = true; try { toggle.isChecked = checked } finally { binding = false } }
+    fun bind(checked: Boolean) { if (toggle.isChecked == checked) return; binding = true; try { toggle.isChecked = checked } finally { binding = false } }
 }
 
 // Constructed programmatically with required design tokens and callbacks.
@@ -247,7 +269,7 @@ class ActionRow internal constructor(ui: BridgeUi, private val title: String, de
         setOnClickListener { action() }
     }
     fun bindDetail(value: String, tint: Int? = null) {
-        detail.text = value
+        if (detail.text.toString() != value) detail.text = value
         tint?.let(detail::setTextColor)
         contentDescription = "$title。$value"
     }

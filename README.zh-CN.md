@@ -6,7 +6,7 @@
 
 **无需 Root，通过 MCP（Model Context Protocol）将 Android 11+ 手机能力安全暴露给 AI Agent**
 
-**简体中文** | [English](README.md)
+**简体中文** | [日本語](README.md) | [English](README.en.md)
 
 [![Release](https://img.shields.io/github/v/release/hsd221/android-phone-bridge?style=flat-square&label=Release)](https://github.com/hsd221/android-phone-bridge/releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/hsd221/android-phone-bridge/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/hsd221/android-phone-bridge/actions)

@@ -8,7 +8,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 
 /** Small, platform-independent icon set with the same 24-unit grid and stroke weight. */
-enum class BridgeIcon { LINK, SHIELD, SETTINGS }
+enum class BridgeIcon { LINK, SHIELD, SETTINGS, HOME }
 
 class BridgeIconDrawable(private val icon: BridgeIcon, tint: Int, private val pixels: Int) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -37,6 +37,14 @@ class BridgeIconDrawable(private val icon: BridgeIcon, tint: Int, private val pi
                     cubicTo(20f, 17f, 16f, 20f, 12f, 22f); cubicTo(8f, 20f, 4f, 17f, 4f, 12f)
                     lineTo(4f, 6f); close()
                     moveTo(8f, 12f); lineTo(11f, 15f); lineTo(16f, 9f)
+                }
+                canvas.drawPath(path, paint)
+            }
+            BridgeIcon.HOME -> {
+                val path = Path().apply {
+                    moveTo(3.5f, 11f); lineTo(12f, 3.5f); lineTo(20.5f, 11f)
+                    moveTo(5.5f, 9.5f); lineTo(5.5f, 20.5f); lineTo(18.5f, 20.5f); lineTo(18.5f, 9.5f)
+                    moveTo(10f, 20.5f); lineTo(10f, 14.5f); lineTo(14f, 14.5f); lineTo(14f, 20.5f)
                 }
                 canvas.drawPath(path, paint)
             }

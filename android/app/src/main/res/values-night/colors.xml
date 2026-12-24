@@ -12,4 +12,5 @@
     <color name="bridge_danger">#FFB2BE</color>
     <color name="bridge_stroke">#3D4352</color>
     <color name="bridge_muted_surface">#252934</color>
+    <color name="bridge_switch_on">#23924F</color>
 </resources>
