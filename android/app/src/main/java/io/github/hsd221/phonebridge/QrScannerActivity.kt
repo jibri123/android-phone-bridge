@@ -25,8 +25,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
+import com.google.zxing.LuminanceSource
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.ReaderException
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import io.github.hsd221.phonebridge.ui.BridgeUi
@@ -155,15 +157,13 @@ class QrScannerActivity : Activity(), TextureView.SurfaceTextureListener {
                         luminance[y * width + x] = buffer.get(offset + y * plane.rowStride + x * plane.pixelStride)
                     }
                     try {
-                        val bitmap = BinaryBitmap(HybridBinarizer(PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false)))
-                        val raw = decoder.decode(bitmap, mapOf(DecodeHintType.TRY_HARDER to true)).text
-                        if (raw.length <= 4096 && found.compareAndSet(false, true)) runOnUiThread {
+                        val raw = decodeFrame(decoder, PlanarYUVLuminanceSource(luminance, width, height, 0, 0, width, height, false))
+                        if (raw != null && raw.length <= 4096 && found.compareAndSet(false, true)) runOnUiThread {
                             if (resumed && current == generation) {
                                 setResult(RESULT_OK, Intent().putExtra(RESULT_QR, raw)); finish()
                             } else { found.set(false); openCamera() }
                         }
-                    } catch (_: ReaderException) { /* Keep scanning; frames are never retained. */ }
-                    finally { decoder.reset() }
+                    } finally { decoder.reset() } // Keep scanning; frames are never retained.
                 }
             }, workerHandler)
             device.createCaptureSession(listOf(surface, reader.surface), object : CameraCaptureSession.StateCallback() {
@@ -230,5 +230,15 @@ class QrScannerActivity : Activity(), TextureView.SurfaceTextureListener {
     companion object {
         const val RESULT_QR = "pairing_qr"
         private const val CAMERA_PERMISSION = 21
+        private val HINTS = mapOf(DecodeHintType.TRY_HARDER to true)
+
+        /** Terminals may show the code with uneven lines or light-on-dark, so retry other thresholds before giving up. */
+        internal fun decodeFrame(decoder: QRCodeReader, source: LuminanceSource): String? {
+            val attempts = listOf({ HybridBinarizer(source) }, { GlobalHistogramBinarizer(source) }, { HybridBinarizer(source.invert()) })
+            for (attempt in attempts) {
+                try { return decoder.decode(BinaryBitmap(attempt()), HINTS).text } catch (_: ReaderException) { decoder.reset() }
+            }
+            return null
+        }
     }
 }
