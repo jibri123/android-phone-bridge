@@ -1,5 +1,6 @@
 package io.github.hsd221.phonebridge
 
+import android.hardware.display.DisplayManager
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
@@ -65,12 +66,14 @@ class PhoneAccessibilityService : AccessibilityService() {
         val barHeight = StatusBarStrip.height(this)
         val displayHeight = getSystemService(WindowManager::class.java).currentWindowMetrics.bounds.height()
         val navigationMax = StatusBarStrip.navigationMaxHeight(this)
+        val cutouts = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.cutout?.boundingRects.orEmpty().map(StatusBarStrip::edges)
         for (window in visible) {
             val windowRoot = window.root ?: throw ToolFailure("WINDOW_UNAVAILABLE", text(R.string.err_window_unverifiable, target, window.type))
             val owner = windowRoot.packageName?.toString() ?: throw ToolFailure("WINDOW_UNAVAILABLE", text(R.string.err_window_owner_unknown))
             val area = Rect().also(window::getBoundsInScreen)
             if (StatusBarStrip.matches(owner, window.type, window.isActive, window.isFocused, area.top, area.bottom, barHeight)) continue
             if (StatusBarStrip.matchesNavigation(owner, window.type, window.isActive, window.isFocused, area.top, area.bottom, displayHeight, navigationMax)) continue
+            if (StatusBarStrip.matchesCutout(owner, window.type, window.isActive, window.isFocused, StatusBarStrip.edges(area), cutouts)) continue
             authorizePackage(owner, operation, text(R.string.err_additional_window_context, target, window.type, window.isActive, window.isFocused, windowRoot.isVisibleToUser))
         }
         return root
