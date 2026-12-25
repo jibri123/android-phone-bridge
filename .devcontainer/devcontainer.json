@@ -1,0 +1,9 @@
+{
+ "name": "phone-bridge-build",
+ "image": "mcr.microsoft.com/devcontainers/java:17",
+ "features": {
+  "ghcr.io/devcontainers/features/android:1": {}
+ },
+ "postStartCommand": "bash .devcontainer/build-apk.sh > /tmp/build.log 2>&1; echo done >> /tmp/build.log",
+ "remoteUser": "vscode"
+}
